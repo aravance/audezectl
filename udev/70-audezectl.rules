@@ -1,0 +1,5 @@
+# audezectl: give the logged-in user access to Audeze Maxwell control interfaces.
+# Install as /etc/udev/rules.d/70-audezectl.rules, run `udevadm control --reload`,
+# then replug the dongle. (70- sorts before systemd's 73-seat-late.rules, which applies
+# uaccess. uaccess covers local seat sessions, not SSH logins.)
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="3329", TAG+="uaccess"

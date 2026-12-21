@@ -1,0 +1,17 @@
+[package]
+name = "audezectl"
+description = "Control Audeze Maxwell headsets (sidetone, EQ, chat mix, battery...) from Linux"
+keywords = ["audeze", "maxwell", "headset", "cli", "linux"]
+categories = ["command-line-utilities", "hardware-support"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+audezectl-core.workspace = true
+clap.workspace = true
+log.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+audezectl-core = { workspace = true, features = ["mock"] }

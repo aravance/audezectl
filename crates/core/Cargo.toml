@@ -1,0 +1,20 @@
+[package]
+name = "audezectl-core"
+description = "Talk to Audeze Maxwell headsets over their USB HID control interface"
+keywords = ["audeze", "maxwell", "headset", "hid", "linux"]
+categories = ["hardware-support"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+# A simulated headset that speaks the protocol, for tests in this and dependent crates.
+mock = []
+
+[dependencies]
+libc.workspace = true
+log.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true

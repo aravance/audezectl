@@ -1,0 +1,16 @@
+# systemd user unit: copy to ~/.config/systemd/user/ and run
+#   systemctl --user enable --now audezectl-tray.service
+# Needs a session that starts graphical-session.target (uwsm, KDE, GNOME, ...).
+[Unit]
+Description=Audeze Maxwell tray icon
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/audezectl-tray
+# The tray host (e.g. waybar) may start after us; try again until it is there.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,19 @@
+[package]
+name = "audezectl-tray"
+description = "System tray (StatusNotifierItem) controls for Audeze Maxwell headsets"
+keywords = ["audeze", "maxwell", "headset", "tray", "linux"]
+categories = ["gui", "hardware-support"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+audezectl-core.workspace = true
+clap.workspace = true
+ksni.workspace = true
+libc.workspace = true
+log.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+audezectl-core = { workspace = true, features = ["mock"] }

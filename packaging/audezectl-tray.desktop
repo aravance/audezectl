@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Audeze Maxwell tray
+Comment=Battery, EQ preset, sidetone and other Maxwell settings in the system tray
+Exec=audezectl-tray
+Icon=audio-headset
+Categories=Settings;HardwareSettings;Audio;
+X-GNOME-Autostart-enabled=true
