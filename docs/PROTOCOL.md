@@ -124,15 +124,28 @@ The app builds requests as hex strings, `"055A" + length + id + payload`
 
 ### Unsolicited packets
 
-HW, right after the headset connected:
+HW (4B19): the dongle announces the headset's link on its own route (`0x00`).
 
 ```
-05 5C 03 00 80 2C 01
-05 5D 0E 00 B1 2C 00 02 01 01 xx xx xx xx xx xx 80 01
+05 5D 0E 00 B1 2C 00 02 01 01 xx xx xx xx xx xx 80 01    connected
 05 5C 03 00 80 2C 03
+05 5D 0E 00 B1 2C 00 02 00 01 xx xx xx xx xx xx FF 00    disconnected
+05 5C 03 00 80 2C 01
 ```
 
-Meaning unknown.
+`0x2C80` carries 3 for connected and 1 for disconnected. `0x2CB1` comes with it; the bytes shown
+as `xx` look like a Bluetooth address and are left out, and its other fields are not decoded.
+
+- One to two seconds after either event the dongle resets: it leaves the USB bus for about 2 s and
+  returns, often under another hidraw number. Reads fail with `EPROTO` meanwhile.
+- After a reset the dongle may replay a backlog of old replies and events, so an event is a cue to
+  read the state, not the state itself.
+- Nothing was announced for mic mute, chat mix, noise filter or charging; those have to be read.
+  The volume wheel sends ordinary media keys (interrupt report `0x0C`).
+- A read of one setting takes about 120 ms (15 reads each of four settings: 116-123 ms); an idle
+  `GET_REPORT` takes 0.2 ms.
+- Reading settings does not hold off auto power-off: set to 5 min, with the tray reading about three
+  settings a second and no audio playing, the headset switched off 5 min 0 s after connecting.
 
 ## Commands
 

@@ -144,6 +144,12 @@ impl Sim {
         self.enqueue(hid::ROUTE_RELAY, &reply(kind, id, payload));
     }
 
+    /// Switches the headset on or off and announces it the way a real dongle does.
+    pub fn switch_headset(&mut self, on: bool) {
+        self.headset_on = on;
+        self.enqueue(hid::ROUTE_LOCAL, &reply(Kind::Command, cmd::LINK_STATE, &[if on { 3 } else { 1 }]));
+    }
+
     fn enqueue(&mut self, route: u8, packet: &Packet) {
         let route = if self.answer_on_wrong_route { route ^ hid::ROUTE_RELAY } else { route };
         for chunk in packet.encode().chunks(hid::CHUNK_MAX) {

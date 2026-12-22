@@ -35,6 +35,12 @@ impl<T: Transport> Maxwell<T> {
     /// and with transport errors ([`Error::Disconnected`], [`Error::Busy`], ...). A headset
     /// that is switched off is not an error: [`Status::headset`] is `None`.
     pub fn status(&mut self) -> Result<Status> {
+        self.status_with(|| {})
+    }
+
+    /// Like [`Maxwell::status`], calling `headset_answers` as soon as the headset is known to be
+    /// on. Reading the rest takes another second or two.
+    pub fn status_with(&mut self, headset_answers: impl FnOnce()) -> Result<Status> {
         self.exclusive(|m| {
             let dongle_firmware = match m.link() {
                 Link::Direct => None,
@@ -49,6 +55,7 @@ impl<T: Transport> Maxwell<T> {
                 Err(e) if e.is_timeout() => return Ok(Status { dongle_firmware, headset: None }),
                 Err(e) => return Err(e),
             };
+            headset_answers();
             let battery = m.battery();
             let mut settings = Vec::with_capacity(Setting::ALL.len());
             for s in Setting::ALL {

@@ -20,7 +20,7 @@ use log::{LevelFilter, Log, Metadata, Record};
 #[derive(Parser)]
 #[command(name = "audezectl-tray", version, about = "Audeze Maxwell controls in the system tray")]
 struct Args {
-    /// Seconds between status reads while the headset is connected
+    /// Seconds between full status reads (mic mute, chat mix, noise filter and power follow within a second or two)
     #[arg(long, value_name = "SECONDS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(5..=3600))]
     interval: u64,
     /// Warn when the battery falls to this percentage (0 disables the warning)

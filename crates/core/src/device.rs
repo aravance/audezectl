@@ -34,6 +34,8 @@ pub mod cmd {
     pub const MMI_KEY: u16 = 0x1101;
     /// `RACE_FOTA_GET_VERSION`.
     pub const FIRMWARE_VERSION: u16 = 0x1C07;
+    /// Sent unprompted by the dongle when the headset connects or disconnects.
+    pub const LINK_STATE: u16 = 0x2C80;
     /// `RACE_SET_MMI_COMMON_CONFIG`.
     pub const SET_CONFIG: u16 = 0x2C82;
     /// `RACE_GET_MMI_COMMON_CONFIG`.
@@ -221,6 +223,36 @@ impl<T: Transport> Maxwell<T> {
                 _ => self.rx_local.push(&frag),
             }
         }
+    }
+
+    /// Reads whatever arrived unprompted and returns the headset's latest reported link state:
+    /// `Some(true)` if it connected, `Some(false)` if it disconnected, `None` for no news.
+    ///
+    /// Sends nothing, so it is cheap enough to call several times a second. Treat the answer as
+    /// a hint: requests discard queued input, so an event can be missed.
+    pub fn link_change(&mut self) -> Result<Option<bool>> {
+        self.exclusive(|m| {
+            let mut change = None;
+            for _ in 0..64 {
+                let (route, frag) = m.read_report()?;
+                if frag.is_empty() {
+                    break;
+                }
+                let rx = if route == hid::ROUTE_RELAY { &mut m.rx_relay } else { &mut m.rx_local };
+                rx.push(&frag);
+                while let Some(p) = rx.next_packet() {
+                    debug!("< (unprompted) {p:?}");
+                    if p.kind == Kind::Command && p.id == cmd::LINK_STATE {
+                        change = match p.payload.first() {
+                            Some(1) => Some(false),
+                            Some(3) => Some(true),
+                            _ => change,
+                        };
+                    }
+                }
+            }
+            Ok(change)
+        })
     }
 
     /// Sends `packet` and feeds every reply on its route to `handle` until it returns `Some`.

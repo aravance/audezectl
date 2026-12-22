@@ -41,16 +41,18 @@ Needs Linux 5.11 or newer.
 ## Tray
 
 ```sh
-audezectl-tray            # --interval 30 (seconds between reads), --low-battery 15 (%), -v
+audezectl-tray            # --interval 30 (seconds between full reads), --low-battery 15 (%), -v
 ```
 
 The icon is white, to match a monochrome panel: a headset with a battery bar (amber at 40% or
 less, red at 20% or less) and a dot while the microphone is muted. It fades while the headset is
 off or no dongle is plugged in. Hovering shows the EQ, sidetone and chat mix. The menu holds the
 EQ, sidetone and its level, chat mix, noise filter, volume limiter, voice prompts, L/R balance and
-auto power-off. Left-click refreshes. A notification appears at the
-low-battery threshold, again at 5%, and when a change fails. The dongle can be unplugged and the
-headset switched off and on; the tray follows.
+auto power-off. Left-click refreshes. A notification appears at the low-battery threshold, again
+at 5%, and when a change fails. The dongle can be unplugged and the headset switched off and on;
+the tray follows. The icon lights up as soon as the headset is on, and the tooltip says so while
+the settings are read. Power, mic mute, chat mix and the noise filter update within a second or
+two; battery and the rest at every full read.
 
 Start it with your session:
 

@@ -35,6 +35,8 @@ pub enum Connection {
     /// The dongle is there but does not answer; it needs replugging.
     DongleUnresponsive,
     HeadsetOff,
+    /// The headset is on, but its settings have not been read yet.
+    Reading,
     Connected(Snapshot),
 }
 
@@ -103,6 +105,7 @@ impl TrayApp {
                 mic_muted: s.get(Setting::MicMute) == Some(Value::MicMuted(true)),
                 dimmed: false,
             },
+            Connection::Reading => Look { battery: None, mic_muted: false, dimmed: false },
             _ => Look { battery: None, mic_muted: false, dimmed: true },
         }
     }
@@ -114,6 +117,7 @@ impl TrayApp {
             Connection::NoDongle { reason: Some(r) } => format!("Cannot open the dongle: {r}"),
             Connection::DongleUnresponsive => "The dongle stopped answering: replug it".into(),
             Connection::HeadsetOff => "Headset off or out of range".into(),
+            Connection::Reading => "Maxwell · reading settings…".into(),
             Connection::Connected(s) => match s.battery {
                 Some(b) => format!("Maxwell · {b}%"),
                 None => "Maxwell".into(),
@@ -446,6 +450,16 @@ mod tests {
         let off = TrayApp { connection: Connection::HeadsetOff, tx };
         assert_eq!(off.menu().len(), 4);
         assert_eq!(off.summary(), "Headset off or out of range");
+        assert!(off.look().dimmed);
+    }
+
+    #[test]
+    fn reading_lights_the_icon_before_the_settings_are_known() {
+        let (tx, _rx) = mpsc::channel();
+        let app = TrayApp { connection: Connection::Reading, tx };
+        assert_eq!(app.look(), Look { battery: None, mic_muted: false, dimmed: false });
+        assert_eq!(app.tool_tip().title, "Maxwell · reading settings…");
+        assert_eq!(app.menu().len(), 4);
     }
 
     #[test]
