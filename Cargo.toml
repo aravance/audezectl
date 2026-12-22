@@ -6,6 +6,7 @@ members = ["crates/core", "crates/cli", "crates/tray"]
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 audezectl-core = { path = "crates/core", version = "0.2.0" }

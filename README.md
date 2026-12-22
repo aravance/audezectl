@@ -17,6 +17,15 @@ which also lists what has and has not been verified on hardware.
 
 ## Install
 
+On Arch Linux, build and install the `audezectl-git` package with `makepkg -si`. It installs both
+programs, the udev rule, the systemd user unit and a desktop entry. Then:
+
+```sh
+systemctl --user enable --now audezectl-tray.service
+```
+
+From source:
+
 ```sh
 cargo build --release
 install -Dm755 target/release/audezectl target/release/audezectl-tray -t ~/.local/bin/
@@ -35,18 +44,21 @@ Needs Linux 5.11 or newer.
 audezectl-tray            # --interval 30 (seconds between reads), --low-battery 15 (%), -v
 ```
 
-The icon shows a battery bar (green, amber below 50%, red below 20%) and a red dot while the
-microphone is muted; it is dimmed while the headset is off or no dongle is plugged in. The menu
-holds the EQ preset, sidetone and its level, chat mix, noise filter, volume limiter, voice
-prompts, L/R balance and auto power-off. Left-click refreshes. A notification appears at the
+The icon is white, to match a monochrome panel: a headset with a battery bar (amber at 40% or
+less, red at 20% or less) and a dot while the microphone is muted. It fades while the headset is
+off or no dongle is plugged in. Hovering shows the EQ, sidetone and chat mix. The menu holds the
+EQ, sidetone and its level, chat mix, noise filter, volume limiter, voice prompts, L/R balance and
+auto power-off. Left-click refreshes. A notification appears at the
 low-battery threshold, again at 5%, and when a change fails. The dongle can be unplugged and the
 headset switched off and on; the tray follows.
 
 Start it with your session:
 
 - **Hyprland**: add `exec-once = audezectl-tray` to `hyprland.conf`.
-- **systemd user session** (uwsm, KDE, GNOME): `cp packaging/audezectl-tray.service ~/.config/systemd/user/`
-  then `systemctl --user enable --now audezectl-tray.service`.
+- **systemd user session** (uwsm, KDE, GNOME): the package installs a user unit; run
+  `systemctl --user enable --now audezectl-tray.service`. From source, copy
+  `packaging/audezectl-tray.service` to `~/.config/systemd/user/` and point `ExecStart` at your
+  binary.
 - **XDG autostart**: `cp packaging/audezectl-tray.desktop ~/.config/autostart/`.
 
 ## Command line
@@ -167,3 +179,8 @@ cargo clippy --workspace --all-targets
 
 `re/` (ignored by git) holds the pulled APK, its decompiled sources and the reference projects;
 docs/PROTOCOL.md explains how to regenerate them.
+
+## License
+
+Copyright 2026 Alex Avance. Licensed under the Apache License, Version 2.0; see
+[LICENSE](LICENSE).

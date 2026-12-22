@@ -6,6 +6,7 @@ categories = ["hardware-support"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 
 [features]
 # A simulated headset that speaks the protocol, for tests in this and dependent crates.

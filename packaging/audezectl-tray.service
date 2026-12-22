@@ -1,4 +1,4 @@
-# systemd user unit: copy to ~/.config/systemd/user/ and run
+# systemd user unit. The package installs it to /usr/lib/systemd/user/; start it with
 #   systemctl --user enable --now audezectl-tray.service
 # Needs a session that starts graphical-session.target (uwsm, KDE, GNOME, ...).
 [Unit]
@@ -7,7 +7,7 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/bin/audezectl-tray
+ExecStart=/usr/bin/audezectl-tray
 # The tray host (e.g. waybar) may start after us; try again until it is there.
 Restart=on-failure
 RestartSec=5
