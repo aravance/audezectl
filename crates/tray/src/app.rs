@@ -58,9 +58,11 @@ pub struct TrayApp {
     tx: Sender<Request>,
 }
 
+/// Whether two values show as the same menu choice.
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::SidetoneLevel { level: x, .. }, Value::SidetoneLevel { level: y, .. }) => x == y,
+        (Value::VoicePrompts(x), Value::VoicePrompts(y)) => voice_level(*x) == voice_level(*y),
         _ => a == b,
     }
 }
@@ -120,18 +122,42 @@ impl TrayApp {
     }
 }
 
+/// Chat mix as a lean from even: the device's 0 (all game) shows as Game 10, 20 (all chat) as Chat 10.
 fn label_chat_mix(n: u8) -> String {
-    match n {
-        0 => "0 · game".into(),
-        10 => "10 · even".into(),
-        n if n == CHAT_MIX_MAX => format!("{n} · chat"),
-        n => n.to_string(),
+    let even = CHAT_MIX_MAX / 2;
+    match n.cmp(&even) {
+        std::cmp::Ordering::Less => format!("Game {}", even - n),
+        std::cmp::Ordering::Equal => "Even".into(),
+        std::cmp::Ordering::Greater => format!("Chat {}", n - even),
     }
+}
+
+/// Voice prompt volumes by name, out of the device's 0..=15.
+const VOICE_LEVELS: [(u8, &str); 7] = [
+    (0, "Off"),
+    (3, "Very low"),
+    (5, "Low"),
+    (7, "Medium"),
+    (10, "High"),
+    (12, "Very high"),
+    (VOICE_PROMPTS_MAX, "Max"),
+];
+
+/// The named voice prompt level nearest `n`. Any volume above 0 is on, so it never shows as Off.
+fn voice_level(n: u8) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    (1..VOICE_LEVELS.len()).min_by_key(|&i| VOICE_LEVELS[i].0.abs_diff(n)).unwrap_or(0)
+}
+
+fn label_voice(n: u8) -> String {
+    VOICE_LEVELS[voice_level(n)].1.into()
 }
 
 fn label_balance(b: i8) -> String {
     match b {
-        0 => "Centre".into(),
+        0 => "Balanced".into(),
         b if b < 0 => format!("Left {}", -b),
         b => format!("Right {b}"),
     }
@@ -168,12 +194,11 @@ fn choices(setting: Setting, current: Option<Value>) -> Vec<(String, Value)> {
             levels.dedup();
             levels.into_iter().map(|l| (l.to_string(), Value::SidetoneLevel { level: l, max })).collect()
         }
-        Setting::ChatMix => (0..=CHAT_MIX_MAX).step_by(2).map(|n| (label_chat_mix(n), Value::ChatMix(n))).collect(),
+        Setting::ChatMix => (0..=CHAT_MIX_MAX).map(|n| (label_chat_mix(n), Value::ChatMix(n))).collect(),
         Setting::NoiseFilter => NoiseFilter::ALL.iter().map(|&n| (label_noise(n), Value::NoiseFilter(n))).collect(),
-        Setting::VoicePrompts => [0, 3, 5, 7, 10, 12, VOICE_PROMPTS_MAX]
-            .into_iter()
-            .map(|n| (if n == 0 { "Off".into() } else { n.to_string() }, Value::VoicePrompts(n)))
-            .collect(),
+        Setting::VoicePrompts => {
+            VOICE_LEVELS.iter().map(|&(n, label)| (label.into(), Value::VoicePrompts(n))).collect()
+        }
         Setting::EarcupBalance => {
             (-EARCUP_BALANCE_MAX..=EARCUP_BALANCE_MAX).map(|b| (label_balance(b), Value::EarcupBalance(b))).collect()
         }
@@ -189,8 +214,6 @@ fn choices(setting: Setting, current: Option<Value>) -> Vec<(String, Value)> {
     {
         let label = match c {
             Value::SidetoneLevel { level, .. } => level.to_string(),
-            Value::ChatMix(n) => label_chat_mix(n),
-            Value::VoicePrompts(n) => n.to_string(),
             other => other.to_string(),
         };
         list.push((label, c));
@@ -204,7 +227,6 @@ fn choices(setting: Setting, current: Option<Value>) -> Vec<(String, Value)> {
 fn sort_key(v: &Value) -> Option<i32> {
     match v {
         Value::SidetoneLevel { level, .. } => Some(i32::from(*level)),
-        Value::ChatMix(n) | Value::VoicePrompts(n) => Some(i32::from(*n)),
         _ => None,
     }
 }
@@ -216,8 +238,7 @@ fn shown(v: Option<Value>) -> String {
         Some(Value::SidetoneLevel { level, .. }) => level.to_string(),
         Some(Value::ChatMix(n)) => label_chat_mix(n),
         Some(Value::NoiseFilter(n)) => label_noise(n),
-        Some(Value::VoicePrompts(0)) => "off".into(),
-        Some(Value::VoicePrompts(n)) => n.to_string(),
+        Some(Value::VoicePrompts(n)) => label_voice(n),
         Some(Value::EarcupBalance(b)) => label_balance(b),
         Some(Value::AutoOff(m)) => label_auto_off(m),
         Some(other) => other.to_string(),
@@ -286,10 +307,18 @@ impl Tray for TrayApp {
         let mut lines = vec![];
         if let Connection::Connected(s) = &self.connection {
             if let Some(p) = s.get(Setting::Preset) {
-                lines.push(format!("Preset: {}", shown(Some(p))));
+                lines.push(format!("EQ: {}", shown(Some(p))));
             }
-            if let (Some(on), Some(level)) = (s.get(Setting::Sidetone), s.get(Setting::SidetoneLevel)) {
-                lines.push(format!("Sidetone: {on} ({level})"));
+            match (s.get(Setting::Sidetone), s.get(Setting::SidetoneLevel)) {
+                (Some(Value::Sidetone(false)), _) => lines.push("Sidetone: off".into()),
+                (Some(Value::Sidetone(true)), Some(Value::SidetoneLevel { level, .. })) => {
+                    lines.push(format!("Sidetone: {level}"));
+                }
+                (Some(Value::Sidetone(true)), _) => lines.push("Sidetone: on".into()),
+                _ => {}
+            }
+            if let Some(Value::ChatMix(n)) = s.get(Setting::ChatMix) {
+                lines.push(format!("Chat mix: {}", label_chat_mix(n)));
             }
             if s.get(Setting::MicMute) == Some(Value::MicMuted(true)) {
                 lines.push("Microphone muted".into());
@@ -309,16 +338,16 @@ impl Tray for TrayApp {
                 items.push(info("Microphone muted".into()));
             }
             items.push(MenuItem::Separator);
-            items.push(submenu("EQ preset", Setting::Preset, s.get(Setting::Preset)));
+            items.push(submenu("EQ", Setting::Preset, s.get(Setting::Preset)));
             items.push(toggle("Sidetone", s.get(Setting::Sidetone), Value::Sidetone, true));
             items.push(submenu("Sidetone level", Setting::SidetoneLevel, s.get(Setting::SidetoneLevel)));
             items.push(submenu("Chat mix", Setting::ChatMix, s.get(Setting::ChatMix)));
             items.push(submenu("Noise filter", Setting::NoiseFilter, s.get(Setting::NoiseFilter)));
             let limiter_writable = s.generation == Some(Generation::Maxwell);
             items.push(toggle("Volume limiter", s.get(Setting::VolumeLimiter), Value::VolumeLimiter, limiter_writable));
-            items.push(submenu("Voice prompts", Setting::VoicePrompts, s.get(Setting::VoicePrompts)));
-            items.push(submenu("Earcup balance", Setting::EarcupBalance, s.get(Setting::EarcupBalance)));
-            items.push(submenu("Auto power-off", Setting::AutoOff, s.get(Setting::AutoOff)));
+            items.push(submenu("Prompts", Setting::VoicePrompts, s.get(Setting::VoicePrompts)));
+            items.push(submenu("L/R", Setting::EarcupBalance, s.get(Setting::EarcupBalance)));
+            items.push(submenu("Auto off", Setting::AutoOff, s.get(Setting::AutoOff)));
             items.push(info(format!("Firmware {}", s.firmware)));
         }
         items.push(MenuItem::Separator);
@@ -390,8 +419,21 @@ mod tests {
         let c = choices(Setting::SidetoneLevel, Some(Value::SidetoneLevel { level: 5, max: 31 }));
         let levels: Vec<String> = c.iter().map(|(l, _)| l.clone()).collect();
         assert_eq!(levels, ["0", "3", "5", "7", "11", "15", "19", "23", "27", "31"]);
-        let c = choices(Setting::ChatMix, Some(Value::ChatMix(7)));
-        assert_eq!(c.iter().position(|(_, v)| *v == Value::ChatMix(7)), Some(4));
+    }
+
+    #[test]
+    fn voice_prompts_are_named_levels() {
+        let names = ["Off", "Very low", "Low", "Medium", "High", "Very high", "Max"];
+        let c = choices(Setting::VoicePrompts, Some(Value::VoicePrompts(7)));
+        assert_eq!(c.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>(), names);
+        // A volume set elsewhere shows as the nearest level, not as an extra choice.
+        let c = choices(Setting::VoicePrompts, Some(Value::VoicePrompts(8)));
+        assert_eq!(c.len(), names.len());
+        assert!(same(&c[3].1, &Value::VoicePrompts(8)));
+        assert_eq!(shown(Some(Value::VoicePrompts(8))), "Medium");
+        assert_eq!(label_voice(1), "Very low");
+        assert_eq!(label_voice(0), "Off");
+        assert_eq!(label_voice(VOICE_PROMPTS_MAX), "Max");
     }
 
     #[test]
@@ -407,11 +449,28 @@ mod tests {
     }
 
     #[test]
+    fn tooltip_shows_sidetone_and_chat_mix() {
+        let (mut app, _rx) = connected();
+        assert_eq!(app.tool_tip().description, "EQ: Audeze\nSidetone: 5\nChat mix: Even");
+        app.request(Value::Sidetone(false));
+        app.request(Value::ChatMix(4));
+        assert_eq!(app.tool_tip().description, "EQ: Audeze\nSidetone: off\nChat mix: Game 6");
+    }
+
+    #[test]
     fn labels() {
         assert_eq!(label_auto_off(None), "Never");
         assert_eq!(label_auto_off(Some(90)), "1.5 h");
         assert_eq!(label_auto_off(Some(240)), "4 h");
         assert_eq!(label_balance(-3), "Left 3");
-        assert_eq!(label_chat_mix(20), "20 · chat");
+        assert_eq!(label_balance(0), "Balanced");
+        assert_eq!(label_balance(6), "Right 6");
+        let mix: Vec<String> = choices(Setting::ChatMix, None).into_iter().map(|(l, _)| l).collect();
+        // Every step of the headset's rocker.
+        assert_eq!(mix.len(), 21);
+        assert_eq!(
+            [&mix[0], &mix[9], &mix[10], &mix[11], &mix[20]],
+            ["Game 10", "Game 1", "Even", "Chat 1", "Chat 10"]
+        );
     }
 }

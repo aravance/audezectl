@@ -38,7 +38,7 @@ audezectl-tray            # --interval 30 (seconds between reads), --low-battery
 The icon shows a battery bar (green, amber below 50%, red below 20%) and a red dot while the
 microphone is muted; it is dimmed while the headset is off or no dongle is plugged in. The menu
 holds the EQ preset, sidetone and its level, chat mix, noise filter, volume limiter, voice
-prompts, earcup balance and auto power-off. Left-click refreshes. A notification appears at the
+prompts, L/R balance and auto power-off. Left-click refreshes. A notification appears at the
 low-battery threshold, again at 5%, and when a change fails. The dongle can be unplugged and the
 headset switched off and on; the tray follows.
 

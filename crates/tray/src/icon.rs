@@ -1,5 +1,7 @@
 //! The tray icon, drawn in code: a headset with a battery bar underneath.
 //!
+//! Everything is white, to sit with a monochrome panel theme; only a low battery shows colour.
+//!
 //! Shapes are signed distance functions in a unit square, rendered with one pixel of
 //! anti-aliasing at each size the tray may ask for.
 
@@ -17,12 +19,15 @@ const SIZES: [u32; 3] = [22, 32, 48];
 
 type Rgba = [f32; 4];
 
-const GLYPH: Rgba = [1.0, 1.0, 1.0, 1.0];
-const GLYPH_DIM: Rgba = [0.62, 0.62, 0.62, 0.85];
+const WHITE: Rgba = [1.0, 1.0, 1.0, 1.0];
+const WHITE_DIM: Rgba = [1.0, 1.0, 1.0, 0.45];
 const TRACK: Rgba = [1.0, 1.0, 1.0, 0.30];
-const GREEN: Rgba = [0.30, 0.78, 0.35, 1.0];
 const AMBER: Rgba = [1.0, 0.70, 0.0, 1.0];
 const RED: Rgba = [0.96, 0.26, 0.21, 1.0];
+/// At or below this the battery bar turns amber.
+const LOW_BATTERY: u8 = 40;
+/// At or below this it turns red.
+const CRITICAL_BATTERY: u8 = 20;
 
 fn ring_top(x: f32, y: f32) -> f32 {
     let (cx, cy, r, half) = (0.5, 0.54, 0.33, 0.055);
@@ -53,17 +58,19 @@ fn over(dst: &mut Rgba, src: Rgba, coverage: f32) {
 }
 
 fn battery_colour(level: u8) -> Rgba {
-    match level {
-        0..=20 => RED,
-        21..=50 => AMBER,
-        _ => GREEN,
+    if level <= CRITICAL_BATTERY {
+        RED
+    } else if level <= LOW_BATTERY {
+        AMBER
+    } else {
+        WHITE
     }
 }
 
 /// One square image, ARGB32 in network byte order (what StatusNotifierItem expects).
 pub fn render(look: Look, size: u32) -> Vec<u8> {
     let s = size as f32;
-    let glyph = if look.dimmed { GLYPH_DIM } else { GLYPH };
+    let glyph = if look.dimmed { WHITE_DIM } else { WHITE };
     let bar = (0.10, 0.90, 0.85, 0.95); // x0, x1, y0, y1
     let mut out = Vec::with_capacity((size * size * 4) as usize);
     for py in 0..size {
@@ -85,7 +92,7 @@ pub fn render(look: Look, size: u32) -> Vec<u8> {
                 over(&mut c, battery_colour(level), cover(fill));
             }
             if look.mic_muted {
-                over(&mut c, RED, cover(circle(x, y, 0.5, 0.40, 0.12)));
+                over(&mut c, WHITE, cover(circle(x, y, 0.5, 0.40, 0.12)));
             }
             let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
             out.extend_from_slice(&[byte(c[3]), byte(c[0]), byte(c[1]), byte(c[2])]);
@@ -124,16 +131,23 @@ mod tests {
         // Corners are transparent; the left earcup is opaque white.
         assert_eq!(pixel(&full, size, 0.01, 0.01)[0], 0);
         assert_eq!(pixel(&full, size, 0.19, 0.62), [255, 255, 255, 255]);
-        // A full battery bar is green at its right end; an empty one is only the faint track.
-        assert_eq!(pixel(&full, size, 0.85, 0.90)[2], 199);
+        // A full battery bar is white at its right end; an empty one is only the faint track.
+        assert_eq!(pixel(&full, size, 0.85, 0.90), [255, 255, 255, 255]);
+        let half = render(Look { battery: Some(LOW_BATTERY + 1), mic_muted: false, dimmed: false }, size);
+        assert_eq!(pixel(&half, size, 0.15, 0.90), [255, 255, 255, 255]);
+        // A low one is amber, a critical one red.
+        let low = render(Look { battery: Some(LOW_BATTERY), mic_muted: false, dimmed: false }, size);
+        assert_eq!(pixel(&low, size, 0.12, 0.90), [255, 255, 179, 0]);
+        let critical = render(Look { battery: Some(CRITICAL_BATTERY), mic_muted: false, dimmed: false }, size);
+        let p = pixel(&critical, size, 0.12, 0.90);
+        assert!(p[1] > 200 && p[2] < 100 && p[3] < 100, "{p:?}");
         let empty = render(Look { battery: Some(0), mic_muted: false, dimmed: false }, size);
         assert!(pixel(&empty, size, 0.85, 0.90)[0] < 100);
         // No bar at all when the battery is unknown.
         let off = render(Look { battery: None, mic_muted: false, dimmed: true }, size);
         assert_eq!(pixel(&off, size, 0.5, 0.90)[0], 0);
-        // The mute dot is red.
+        // The mute dot is white too.
         let muted = render(Look { battery: Some(50), mic_muted: true, dimmed: false }, size);
-        let p = pixel(&muted, size, 0.5, 0.40);
-        assert!(p[1] > 200 && p[2] < 100, "{p:?}");
+        assert_eq!(pixel(&muted, size, 0.5, 0.40), [255, 255, 255, 255]);
     }
 }
